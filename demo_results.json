@@ -1,0 +1,105 @@
+{
+  "demo_results": [
+    {
+      "food_name": "Apple",
+      "detected_food": "chole",
+      "confidence": 0.692737877368927,
+      "nutrition": {
+        "weight_grams": 150.0,
+        "calories": 225.0,
+        "protein": 12.299999999999999,
+        "fat": 7.199999999999999,
+        "carbs": 33.0
+      },
+      "detection_info": {
+        "bbox": [
+          199,
+          188,
+          440,
+          441
+        ],
+        "area": 60973,
+        "center": [
+          319,
+          314
+        ],
+        "estimated_weight": 150.0
+      }
+    },
+    {
+      "food_name": "Banana",
+      "detected_food": "dosa",
+      "confidence": 0.697155237197876,
+      "nutrition": {
+        "weight_grams": 150.0,
+        "calories": 300.0,
+        "protein": 15.0,
+        "fat": 12.0,
+        "carbs": 37.5
+      },
+      "detection_info": {
+        "bbox": [
+          200,
+          240,
+          480,
+          401
+        ],
+        "area": 45080,
+        "center": [
+          340,
+          320
+        ],
+        "estimated_weight": 150.0
+      }
+    },
+    {
+      "food_name": "Pizza",
+      "detected_food": "unknown_food",
+      "confidence": 0.44220489263534546,
+      "nutrition": {
+        "weight_grams": 150.0,
+        "calories": 300.0,
+        "protein": 15.0,
+        "fat": 12.0,
+        "carbs": 37.5
+      },
+      "detection_info": {
+        "bbox": [
+          201,
+          200,
+          440,
+          448
+        ],
+        "area": 59272,
+        "center": [
+          320,
+          324
+        ],
+        "estimated_weight": 150.0
+      }
+    }
+  ],
+  "batch_results": [
+    {
+      "index": 0,
+      "detected_food": "chole",
+      "confidence": 0.692737877368927,
+      "portion_weight": 100.0,
+      "calories": 150.0
+    },
+    {
+      "index": 1,
+      "detected_food": "dosa",
+      "confidence": 0.697155237197876,
+      "portion_weight": 120.0,
+      "calories": 240.0
+    },
+    {
+      "index": 2,
+      "detected_food": "unknown_food",
+      "confidence": 0.44220489263534546,
+      "portion_weight": 200.0,
+      "calories": 400.0
+    }
+  ]
+}

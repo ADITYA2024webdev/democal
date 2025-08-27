@@ -1,0 +1,86 @@
+# DemoCal Configuration File
+
+# Data Configuration
+data:
+  raw_data_path: "data/raw"
+  processed_data_path: "data/processed"
+  nutrition_db_path: "data/nutrition_db"
+  image_size: [224, 224]
+  batch_size: 32
+  validation_split: 0.2
+  test_split: 0.1
+
+# Model Configuration
+model:
+  classification:
+    architecture: "efficientnet_b0"  # Options: resnet50, efficientnet_b0, mobilenet_v2
+    num_classes: 101  # Food-101 dataset classes
+    pretrained: true
+    fine_tune_layers: 50
+    dropout_rate: 0.3
+    
+  regression:
+    hidden_units: [512, 256, 128]
+    dropout_rate: 0.3
+    activation: "relu"
+    output_units: 4  # calories, protein, fat, carbs
+
+# Training Configuration
+training:
+  epochs: 100
+  learning_rate: 0.001
+  optimizer: "adam"
+  early_stopping_patience: 10
+  reduce_lr_patience: 5
+  reduce_lr_factor: 0.5
+  class_weights: true
+  
+  # Data Augmentation
+  augmentation:
+    rotation_range: 20
+    width_shift_range: 0.2
+    height_shift_range: 0.2
+    horizontal_flip: true
+    zoom_range: 0.2
+    brightness_range: [0.8, 1.2]
+
+# Inference Configuration
+inference:
+  confidence_threshold: 0.7
+  max_predictions: 5
+  portion_estimation: true
+  
+# API Configuration
+api:
+  host: "0.0.0.0"
+  port: 8000
+  debug: false
+  max_file_size: 10485760  # 10MB in bytes
+  allowed_extensions: ["jpg", "jpeg", "png", "bmp"]
+
+# Streamlit Configuration
+streamlit:
+  page_title: "DemoCal - AI Nutrition Estimator"
+  page_icon: "🍎"
+  layout: "wide"
+  sidebar_state: "expanded"
+
+# Logging Configuration
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "logs/democal.log"
+
+# Paths
+paths:
+  models_dir: "models"
+  logs_dir: "logs"
+  temp_dir: "temp"
+  
+# Nutritional Database
+nutrition:
+  default_serving_size: 100  # grams
+  calorie_density_ranges:
+    low: [0, 150]      # calories per 100g
+    medium: [150, 300]
+    high: [300, 900]
