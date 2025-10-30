@@ -19,6 +19,10 @@ sys.path.append(str(src_path))
 
 from src.utils.config import get_config, setup_directories
 from src.inference.predictor import FoodPredictor
+from src.inference.visualization import FoodDetectionVisualizer
+from src.utils.cooking_methods import CookingMethodAdjuster, CookingMethod
+from src.utils.meal_logger import MealLogger
+from src.utils.calorie_planner import CaloriePlanner, Gender, ActivityLevel, Goal
 # from src.inference.utils import postprocess_predictions  # Not needed for YOLO
 
 # Page configuration
@@ -307,31 +311,139 @@ def display_prediction_results(prediction, image):
         st.error(f"Prediction Error: {prediction.get('error_message', 'Unknown error')}")
         return
 
+    # Initialize visualizer
+    visualizer = FoodDetectionVisualizer()
+
+    # Get detections from prediction
+    detections = prediction.get('detections', [])
+
+    # Display prominent header with detected food
+    if detections:
+        food_names = [d['class_name'].replace('_', ' ').title() for d in detections]
+        if len(food_names) == 1:
+            st.success(f"### ✅ Detected: **{food_names[0]}**")
+        else:
+            st.success(f"### ✅ Detected {len(food_names)} items: **{', '.join(food_names)}**")
+    elif 'predicted_class_name' in prediction:
+        food_name = prediction['predicted_class_name'].replace('_', ' ').title()
+        st.success(f"### ✅ Detected: **{food_name}**")
+
     # Main prediction info
     st.subheader("🔍 Food Detection Results")
+
+    # Create annotated image if we have detections
+    if detections:
+        image_array = np.array(image)
+        annotated_image = visualizer.draw_detections(
+            image_array,
+            detections,
+            show_confidence=True,
+            show_labels=True
+        )
+    else:
+        annotated_image = image
 
     col1, col2 = st.columns([1, 1])
 
     with col1:
-        st.image(image, caption="Analyzed Image", use_column_width=True)
+        st.image(image, caption="Original Image", use_column_width=True)
 
     with col2:
+        st.image(annotated_image, caption="Detected Food Items", use_column_width=True)
+
+    # Display detection summary with prominent food identification
+    st.markdown("---")
+
+    if detections:
+        st.markdown("### 🍽️ Identified Food Items")
+
+        # Create a more prominent display
+        for idx, detection in enumerate(detections, 1):
+            class_name = detection['class_name'].replace('_', ' ').title()
+            confidence = detection['confidence']
+
+            # Confidence indicator and color
+            if confidence > 0.8:
+                indicator = "🟢"
+                conf_color = "green"
+            elif confidence > 0.6:
+                indicator = "🟡"
+                conf_color = "orange"
+            else:
+                indicator = "🔴"
+                conf_color = "red"
+
+            # Display in a nice box format
+            st.markdown(f"""
+            <div style="padding: 15px; border-radius: 10px; background-color: #f0f2f6; margin: 10px 0;">
+                <h3 style="margin: 0; color: #1f1f1f;">
+                    {indicator} Item #{idx}: <span style="color: #0066cc;">{class_name}</span>
+                </h3>
+                <p style="margin: 5px 0 0 0; color: {conf_color}; font-weight: bold;">
+                    Confidence: {confidence:.1%}
+                </p>
+            </div>
+            """, unsafe_allow_html=True)
+
+        # Summary count
+        st.info(f"✅ **Total items detected: {len(detections)}**")
+
+    else:
+        # Fallback to old prediction format
         if 'top_predictions' in prediction:
+            st.markdown("### 🍽️ Identified Food Items")
             # Multiple predictions
-            st.write("**Top Predictions:**")
             for i, pred in enumerate(prediction['top_predictions'][:3]):
                 confidence = pred.get('confidence', 0)
-                class_name = pred.get('class_name', 'Unknown')
+                class_name = pred.get('class_name', 'Unknown').replace('_', ' ').title()
 
                 # Confidence indicator
-                confidence_color = "🟢" if confidence > 0.7 else "🟡" if confidence > 0.5 else "🔴"
-                st.write(f"{i+1}. {confidence_color} **{class_name}** ({confidence:.1%} confidence)")
+                if confidence > 0.8:
+                    indicator = "🟢"
+                    conf_color = "green"
+                elif confidence > 0.6:
+                    indicator = "🟡"
+                    conf_color = "orange"
+                else:
+                    indicator = "🔴"
+                    conf_color = "red"
+
+                st.markdown(f"""
+                <div style="padding: 15px; border-radius: 10px; background-color: #f0f2f6; margin: 10px 0;">
+                    <h3 style="margin: 0; color: #1f1f1f;">
+                        {indicator} {class_name}
+                    </h3>
+                    <p style="margin: 5px 0 0 0; color: {conf_color}; font-weight: bold;">
+                        Confidence: {confidence:.1%}
+                    </p>
+                </div>
+                """, unsafe_allow_html=True)
         else:
             # Single prediction
-            class_name = prediction.get('predicted_class_name', 'Unknown')
+            st.markdown("### 🍽️ Identified Food Item")
+            class_name = prediction.get('predicted_class_name', 'Unknown').replace('_', ' ').title()
             confidence = prediction.get('confidence', 0)
-            confidence_color = "🟢" if confidence > 0.7 else "🟡" if confidence > 0.5 else "🔴"
-            st.write(f"{confidence_color} **{class_name}** ({confidence:.1%} confidence)")
+
+            if confidence > 0.8:
+                indicator = "🟢"
+                conf_color = "green"
+            elif confidence > 0.6:
+                indicator = "🟡"
+                conf_color = "orange"
+            else:
+                indicator = "🔴"
+                conf_color = "red"
+
+            st.markdown(f"""
+            <div style="padding: 20px; border-radius: 10px; background-color: #f0f2f6; margin: 10px 0;">
+                <h2 style="margin: 0; color: #1f1f1f;">
+                    {indicator} {class_name}
+                </h2>
+                <p style="margin: 10px 0 0 0; color: {conf_color}; font-weight: bold; font-size: 18px;">
+                    Confidence: {confidence:.1%}
+                </p>
+            </div>
+            """, unsafe_allow_html=True)
 
     # Nutrition information
     st.subheader("📊 Nutritional Information")
@@ -698,7 +810,14 @@ def main():
     # Main content area with modern tabs
     st.markdown("<br>", unsafe_allow_html=True)
 
-    tab1, tab2, tab3, tab4 = st.tabs(["📸 Single Image Analysis", "📁 Batch Processing", "🍽️ Diet Plan Generator", "📊 Nutrition Dashboard"])
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+        "📸 Single Image Analysis",
+        "📁 Batch Processing",
+        "🍽️ Diet Plan Generator",
+        "📊 Nutrition Dashboard",
+        "📝 Meal Logger",
+        "👤 Calorie Planner"
+    ])
 
     with tab1:
         st.markdown("""
@@ -741,6 +860,7 @@ def main():
                         # Store prediction in session state
                         st.session_state.prediction = prediction
                         st.session_state.analyzed_image = image
+                        st.session_state.last_prediction = prediction  # For meal logger
 
                         st.success("✅ Analysis complete!")
 
@@ -870,6 +990,258 @@ def main():
             <p>Daily nutrition tracking and goal setting features</p>
         </div>
         """, unsafe_allow_html=True)
+
+    with tab5:
+        st.markdown("""
+        <div class="custom-card">
+            <h3 style="color: #667eea; margin-top: 0;">📝 Daily Meal Logger</h3>
+            <p>Track all your meals and monitor daily calorie intake</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        # Initialize meal logger
+        meal_logger = MealLogger()
+
+        # Display daily summary at the top
+        st.subheader("📊 Today's Summary")
+        daily_summary = meal_logger.get_daily_summary()
+
+        col1, col2, col3, col4 = st.columns(4)
+        with col1:
+            st.metric("Total Calories", f"{daily_summary['total_calories']:.0f}")
+        with col2:
+            st.metric("Protein", f"{daily_summary['total_protein']:.0f}g")
+        with col3:
+            st.metric("Fat", f"{daily_summary['total_fat']:.0f}g")
+        with col4:
+            st.metric("Carbs", f"{daily_summary['total_carbs']:.0f}g")
+
+        # Show remaining calories if goal is set
+        if 'remaining_calories' in daily_summary:
+            progress = daily_summary['calories_percentage'] / 100
+            st.progress(min(progress, 1.0))
+
+            col1, col2 = st.columns(2)
+            with col1:
+                st.metric("Target Calories", f"{daily_summary['target_calories']:.0f}")
+            with col2:
+                remaining = daily_summary['remaining_calories']
+                delta_color = "normal" if remaining >= 0 else "inverse"
+                st.metric("Remaining", f"{remaining:.0f}", delta=f"{remaining:.0f} cal")
+
+        st.markdown("---")
+
+        # Log new meal section
+        st.subheader("➕ Log New Meal")
+
+        # Check if there's a prediction in session state
+        if 'last_prediction' in st.session_state and st.session_state.last_prediction:
+            st.info("💡 Use the detected food from your last analysis or enter manually below")
+
+            if st.button("📥 Use Last Detection"):
+                pred = st.session_state.last_prediction
+                st.session_state.meal_food_name = pred.get('predicted_class_name', '')
+                st.session_state.meal_calories = pred.get('portion_nutrition', {}).get('calories', 0)
+                st.session_state.meal_protein = pred.get('portion_nutrition', {}).get('protein', 0)
+                st.session_state.meal_fat = pred.get('portion_nutrition', {}).get('fat', 0)
+                st.session_state.meal_carbs = pred.get('portion_nutrition', {}).get('carbs', 0)
+                st.session_state.meal_weight = pred.get('portion_nutrition', {}).get('weight_grams', 100)
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            food_name = st.text_input("Food Name", value=st.session_state.get('meal_food_name', ''))
+            meal_type = st.selectbox("Meal Type", ["breakfast", "lunch", "dinner", "snack"])
+            cooking_method = st.selectbox("Cooking Method", CookingMethodAdjuster.get_all_methods())
+
+        with col2:
+            calories = st.number_input("Calories", min_value=0.0, value=float(st.session_state.get('meal_calories', 0)))
+            protein = st.number_input("Protein (g)", min_value=0.0, value=float(st.session_state.get('meal_protein', 0)))
+            fat = st.number_input("Fat (g)", min_value=0.0, value=float(st.session_state.get('meal_fat', 0)))
+            carbs = st.number_input("Carbs (g)", min_value=0.0, value=float(st.session_state.get('meal_carbs', 0)))
+            weight = st.number_input("Weight (g)", min_value=0.0, value=float(st.session_state.get('meal_weight', 100)))
+
+        # Cooking method adjustment
+        if cooking_method != "raw":
+            st.info(f"🍳 Cooking method: {cooking_method.replace('_', ' ').title()}")
+            method_enum = CookingMethodAdjuster.get_method_from_string(cooking_method)
+            adjusted = CookingMethodAdjuster.adjust_nutrition(
+                calories, protein, fat, carbs, method_enum, weight
+            )
+
+            st.markdown(f"""
+            **Adjusted Nutrition (after {cooking_method.replace('_', ' ')}):**
+            - Calories: {adjusted['calories']:.0f} kcal (+{adjusted['calories'] - calories:.0f})
+            - Fat: {adjusted['fat']:.1f}g (+{adjusted['oil_added_grams']:.1f}g oil)
+            - {adjusted['description']}
+            """)
+
+            use_adjusted = st.checkbox("Use adjusted values", value=True)
+            if use_adjusted:
+                calories = adjusted['calories']
+                protein = adjusted['protein']
+                fat = adjusted['fat']
+                carbs = adjusted['carbs']
+
+        notes = st.text_area("Notes (optional)")
+
+        if st.button("💾 Log Meal", type="primary"):
+            if food_name:
+                meal_id = meal_logger.log_meal(
+                    food_name=food_name,
+                    calories=calories,
+                    protein=protein,
+                    fat=fat,
+                    carbs=carbs,
+                    weight_grams=weight,
+                    meal_type=meal_type,
+                    cooking_method=cooking_method,
+                    notes=notes
+                )
+                st.success(f"✅ Meal logged successfully! (ID: {meal_id})")
+                st.rerun()
+            else:
+                st.error("Please enter a food name")
+
+        st.markdown("---")
+
+        # Display today's meals
+        st.subheader("🍽️ Today's Meals")
+
+        if daily_summary['meals']:
+            for meal in daily_summary['meals']:
+                with st.expander(f"{meal['meal_type'].title()}: {meal['food_name']} - {meal['calories']:.0f} cal"):
+                    col1, col2 = st.columns(2)
+                    with col1:
+                        st.write(f"**Protein:** {meal['protein']:.1f}g")
+                        st.write(f"**Fat:** {meal['fat']:.1f}g")
+                    with col2:
+                        st.write(f"**Carbs:** {meal['carbs']:.1f}g")
+                        st.write(f"**Weight:** {meal['weight_grams']:.0f}g")
+                    if meal['cooking_method']:
+                        st.write(f"**Cooking:** {meal['cooking_method'].replace('_', ' ').title()}")
+                    st.caption(f"Logged at: {meal['timestamp']}")
+        else:
+            st.info("No meals logged today. Start by logging your first meal!")
+
+    with tab6:
+        st.markdown("""
+        <div class="custom-card">
+            <h3 style="color: #667eea; margin-top: 0;">👤 Personalized Calorie Planner</h3>
+            <p>Calculate your BMR, TDEE, and personalized calorie targets</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        planner = CaloriePlanner()
+
+        st.subheader("📝 Your Profile")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            age = st.number_input("Age (years)", min_value=10, max_value=120, value=30)
+            weight = st.number_input("Weight (kg)", min_value=20.0, max_value=300.0, value=70.0, step=0.5)
+            height = st.number_input("Height (cm)", min_value=100.0, max_value=250.0, value=170.0, step=0.5)
+
+        with col2:
+            gender = st.selectbox("Gender", ["male", "female"])
+            activity_level = st.selectbox("Activity Level", [
+                ("sedentary", "Sedentary - Little or no exercise"),
+                ("lightly_active", "Lightly Active - Light exercise 1-3 days/week"),
+                ("moderately_active", "Moderately Active - Moderate exercise 3-5 days/week"),
+                ("very_active", "Very Active - Hard exercise 6-7 days/week"),
+                ("extremely_active", "Extremely Active - Very hard exercise & physical job")
+            ], format_func=lambda x: x[1])
+
+            goal = st.selectbox("Goal", [
+                ("lose_aggressive", "Lose 1 kg/week (Aggressive)"),
+                ("lose_moderate", "Lose 0.5 kg/week (Moderate)"),
+                ("lose_slow", "Lose 0.25 kg/week (Slow)"),
+                ("maintain", "Maintain Current Weight"),
+                ("gain_slow", "Gain 0.25 kg/week (Slow)"),
+                ("gain_moderate", "Gain 0.5 kg/week (Moderate)"),
+                ("gain_aggressive", "Gain 1 kg/week (Aggressive)")
+            ], format_func=lambda x: x[1])
+
+        macro_split = st.selectbox("Macro Distribution", [
+            ("balanced", "Balanced - 30% protein, 30% fat, 40% carbs"),
+            ("high_protein", "High Protein - 40% protein, 30% fat, 30% carbs"),
+            ("low_carb", "Low Carb - 35% protein, 45% fat, 20% carbs"),
+            ("high_carb", "High Carb - 20% protein, 20% fat, 60% carbs")
+        ], format_func=lambda x: x[1])
+
+        if st.button("🧮 Calculate My Plan", type="primary"):
+            plan = planner.create_personalized_plan(
+                weight_kg=weight,
+                height_cm=height,
+                age=age,
+                gender=gender,
+                activity_level=activity_level[0],
+                goal=goal[0],
+                macro_split=macro_split[0]
+            )
+
+            st.success("✅ Your personalized plan is ready!")
+
+            # Display BMI
+            bmi, bmi_category = planner.get_bmi(weight, height)
+            st.info(f"📊 Your BMI: {bmi} ({bmi_category})")
+
+            st.markdown("---")
+
+            # Display calculations
+            st.subheader("🔢 Your Calculations")
+
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                st.metric("BMR", f"{plan['calculations']['bmr']:.0f} cal/day",
+                         help="Basal Metabolic Rate - calories burned at rest")
+            with col2:
+                st.metric("TDEE", f"{plan['calculations']['tdee']:.0f} cal/day",
+                         help="Total Daily Energy Expenditure - including activity")
+            with col3:
+                st.metric("Target Calories", f"{plan['calculations']['target_calories']:.0f} cal/day",
+                         help="Your daily calorie target based on your goal")
+
+            # Weight change estimate
+            weight_change = plan['calculations']['estimated_weight_change_per_week_kg']
+            if weight_change > 0:
+                st.success(f"📈 Estimated weight gain: {weight_change:.2f} kg/week")
+            elif weight_change < 0:
+                st.success(f"📉 Estimated weight loss: {abs(weight_change):.2f} kg/week")
+            else:
+                st.info("⚖️ Maintaining current weight")
+
+            st.markdown("---")
+
+            # Macro targets
+            st.subheader("🥗 Your Macro Targets")
+
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                st.metric("Protein", f"{plan['macro_targets']['protein']:.0f}g/day")
+            with col2:
+                st.metric("Fat", f"{plan['macro_targets']['fat']:.0f}g/day")
+            with col3:
+                st.metric("Carbs", f"{plan['macro_targets']['carbs']:.0f}g/day")
+
+            st.markdown("---")
+
+            # Recommendations
+            st.subheader("💡 Personalized Recommendations")
+            for rec in plan['recommendations']:
+                st.markdown(f"- {rec}")
+
+            # Save to daily goals
+            if st.button("💾 Set as Today's Goal"):
+                meal_logger = MealLogger()
+                meal_logger.set_daily_goal(
+                    target_calories=plan['calculations']['target_calories'],
+                    target_protein=plan['macro_targets']['protein'],
+                    target_fat=plan['macro_targets']['fat'],
+                    target_carbs=plan['macro_targets']['carbs']
+                )
+                st.success("✅ Goal saved! Check the Meal Logger tab to track your progress.")
 
     # Additional features
     st.markdown("---")

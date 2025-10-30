@@ -130,6 +130,9 @@ class InferencePipeline:
                 'total_detections': len(detections)
             }
 
+            # Add all detections for visualization
+            prediction['detections'] = detections
+
             return prediction
 
         except Exception as e:
@@ -251,7 +254,8 @@ class InferencePipeline:
             'top_predictions': formatted_predictions,
             'best_prediction': formatted_predictions[0] if formatted_predictions else None,
             'prediction_count': len(formatted_predictions),
-            'total_estimated_weight': sum(p['portion_nutrition']['weight_grams'] for p in formatted_predictions)
+            'total_estimated_weight': sum(p['portion_nutrition']['weight_grams'] for p in formatted_predictions),
+            'detections': detections  # Include raw detections for visualization
         }
     
     def _format_top_predictions(self, top_predictions: List[Dict], portion_weight: float) -> Dict:

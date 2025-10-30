@@ -22,13 +22,47 @@ class Config:
     def _load_config(self) -> Dict[str, Any]:
         """Load configuration from YAML file."""
         try:
-            with open(self.config_path, 'r') as file:
+            # Check if file exists
+            if not self.config_path.exists():
+                # Try to find it relative to the project root
+                project_root = Path(__file__).parent.parent.parent
+                alt_config_path = project_root / "configs" / "config.yaml"
+                if alt_config_path.exists():
+                    self.config_path = alt_config_path
+                else:
+                    # Return default config if file not found
+                    print(f"Warning: Config file not found at {self.config_path}, using defaults")
+                    return self._get_default_config()
+
+            with open(self.config_path, 'r', encoding='utf-8') as file:
                 config = yaml.safe_load(file)
-            return config
-        except FileNotFoundError:
-            raise FileNotFoundError(f"Configuration file not found: {self.config_path}")
+            return config if config else self._get_default_config()
         except yaml.YAMLError as e:
-            raise ValueError(f"Error parsing configuration file: {e}")
+            print(f"Error parsing config file: {e}, using defaults")
+            return self._get_default_config()
+
+    def _get_default_config(self) -> Dict[str, Any]:
+        """Get default configuration."""
+        return {
+            'model': {
+                'yolo_model_path': 'yolov8n.pt',
+                'confidence_threshold': 0.25,
+                'iou_threshold': 0.45
+            },
+            'inference': {
+                'confidence_threshold': 0.25,
+                'max_predictions': 5
+            },
+            'data': {
+                'image_size': 640,
+                'batch_size': 16
+            },
+            'paths': {
+                'models_dir': 'models',
+                'data_dir': 'data',
+                'output_dir': 'outputs'
+            }
+        }
     
     def get(self, key: str, default: Any = None) -> Any:
         """
